@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#FAF8F3">
+  <meta name="description" content="AI 비서실 — 메타 뮤즈와 피클 AI에게 지시하고 채팅하는 나만의 비서실">
+  <title>AI 비서실</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8F%A2%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="app" class="app">
+
+    <!-- 로그인 게이트 -->
+    <section id="login-gate" class="login-gate" aria-labelledby="login-title">
+      <div class="login-card">
+        <div class="login-mark" aria-hidden="true">🏢</div>
+        <h1 id="login-title" class="login-title">AI 비서실</h1>
+        <p class="login-subtitle">메타 뮤즈와 피클 AI가 있는<br>나만의 비서실에 오신 것을 환영해요.</p>
+        <div id="google-signin-button" class="google-signin-button"></div>
+        <p id="login-message" class="login-message" role="status" aria-live="polite"></p>
+        <p class="login-footnote">허용된 Google 계정으로만 들어올 수 있어요.</p>
+      </div>
+    </section>
+
+    <!-- 본 화면 -->
+    <main id="office-app" class="office-app hidden">
+      <header class="app-header">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">🏢</div>
+          <div class="brand-text">
+            <h1 class="brand-title">AI 비서실</h1>
+            <p id="user-email" class="user-email"></p>
+          </div>
+        </div>
+        <button id="logout-button" class="ghost-button" type="button">로그아웃</button>
+      </header>
+
+      <nav class="tabs" role="tablist" aria-label="AI 비서실 탭">
+        <button id="tab-button-directive" class="tab-button active" type="button"
+                role="tab" aria-selected="true" aria-controls="panel-directive" data-tab="directive">
+          비서실 지시
+        </button>
+        <button id="tab-button-chatroom" class="tab-button" type="button"
+                role="tab" aria-selected="false" aria-controls="panel-chatroom" data-tab="chatroom">
+          에이전트 채팅방
+        </button>
+      </nav>
+
+      <!-- 탭 1: 비서실 지시 -->
+      <section id="panel-directive" class="tab-panel active" role="tabpanel"
+               aria-labelledby="tab-button-directive">
+        <div class="directive-controls">
+          <label class="field-label" for="directive-target">대상</label>
+          <div class="select-wrap">
+            <select id="directive-target" class="select-input" aria-label="지시 대상">
+              <option value="muse">메타 뮤즈</option>
+              <option value="pickle">피클 AI</option>
+            </select>
+          </div>
+        </div>
+        <div id="directive-list" class="scroll-area directive-list" aria-live="polite"></div>
+        <form id="directive-form" class="composer">
+          <div class="composer-row">
+            <textarea id="directive-input" class="composer-input" rows="1"
+                      placeholder="메타 뮤즈에게 1회 질문을 입력하세요" aria-label="지시 내용"></textarea>
+            <button class="send-button" type="submit">보내기</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- 탭 2: 에이전트 채팅방 -->
+      <section id="panel-chatroom" class="tab-panel" role="tabpanel"
+               aria-labelledby="tab-button-chatroom">
+        <div class="chatroom-toolbar">
+          <span class="chatroom-hint">메타 뮤즈 · 피클 AI · 나</span>
+          <div class="chatroom-tools">
+            <button id="tidy-button" class="ghost-button small" type="button">정리</button>
+            <button id="restore-button" class="ghost-button small" type="button" disabled>되돌리기</button>
+          </div>
+        </div>
+        <div id="chat-feed" class="scroll-area chat-feed" aria-live="polite"></div>
+        <div id="chat-status" class="chat-status hidden" role="status">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span>다음 답변을 기다려요</span>
+          <span id="chat-status-speaker" class="status-speaker"></span>
+        </div>
+        <form id="chat-form" class="composer chat-composer">
+          <div class="mode-row" role="group" aria-label="질문 방식">
+            <button id="mode-single" class="mode-toggle active" type="button" aria-pressed="true">💬 1회 질문</button>
+            <button id="mode-meeting" class="mode-toggle" type="button" aria-pressed="false">🤝 자동 회의</button>
+          </div>
+          <div id="turn-pills" class="turn-pills hidden" role="group" aria-label="자동 회의 턴 수">
+            <button class="turn-pill active" type="button" data-turns="4" aria-pressed="true">4턴</button>
+            <button class="turn-pill" type="button" data-turns="6" aria-pressed="false">6턴</button>
+            <button class="turn-pill" type="button" data-turns="8" aria-pressed="false">8턴</button>
+          </div>
+          <p id="chat-helper" class="chat-helper">피클 AI에게 바로 질문해요.</p>
+          <div class="composer-row">
+            <textarea id="chat-input" class="composer-input" rows="1"
+                      placeholder="피클 AI에게 질문을 입력하세요" aria-label="채팅 메시지"></textarea>
+            <button class="send-button" type="submit">보내기</button>
+          </div>
+        </form>
+      </section>
+    </main>
+
+    <div id="toast" class="toast hidden" role="alert"></div>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+# 임시 파일 / 스크린샷 / 의존성
+node_modules/
+screenshots/
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.log
+.DS_Store
+.idea/
+.vscode/
+
+# 로컬 테스트용
+.env
+.env.*

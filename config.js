@@ -2,5 +2,5 @@
 // Google Cloud Console의 OAuth 2.0 웹 클라이언트 ID와 Render 서비스 주소를 넣으세요.
 window.AI_OFFICE_CONFIG = {
   GOOGLE_CLIENT_ID: "YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com",
-  API_BASE_URL: "https://YOUR-RENDER-SERVICE.onrender.com"
+  API_BASE_URL: "https://ai-office-relay-44wy.onrender.com"
 };

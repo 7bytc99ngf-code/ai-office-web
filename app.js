@@ -265,7 +265,8 @@
           return;
         }
         if (!res.ok || !data.token) {
-          setLoginMessage("로그인에 실패했어요. 잠시 후 다시 시도해 주세요.");
+          var reason = data && data.detail ? " (" + data.detail + ")" : " (HTTP " + res.status + ")";
+          setLoginMessage("로그인에 실패했어요." + reason);
           return;
         }
         writeSession({

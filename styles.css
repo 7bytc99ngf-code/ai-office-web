@@ -21,6 +21,10 @@
   --gemini-accent: #1a73e8;
   --gemini-ink: #174ea6;
   --gemini-line: #c6dafc;
+  --openai: #e3f4ef;
+  --openai-accent: #0f7b62;
+  --openai-ink: #0c4636;
+  --openai-line: #bfe5d9;
   --radius-lg: 18px;
   --radius-md: 14px;
   --shadow-soft: 0 1px 2px rgba(40, 30, 0, 0.05), 0 6px 18px rgba(40, 30, 0, 0.04);
@@ -376,6 +380,11 @@ select {
   color: var(--gemini-accent);
 }
 
+.person-chip.openai {
+  background: var(--openai);
+  color: var(--openai-accent);
+}
+
 .directive-meta {
   font-size: 11px;
   color: var(--muted);
@@ -417,6 +426,12 @@ select {
   background: var(--gemini);
   color: var(--gemini-ink);
   border: 1px solid var(--gemini-line);
+}
+
+.directive-reply.openai {
+  background: var(--openai);
+  color: var(--openai-ink);
+  border: 1px solid var(--openai-line);
 }
 
 .directive-reply-label {
@@ -562,6 +577,12 @@ select {
   box-shadow: inset 0 0 0 1px var(--gemini-line);
 }
 
+.msg-row.openai .msg-avatar {
+  background: var(--openai);
+  color: var(--openai-accent);
+  box-shadow: inset 0 0 0 1px var(--openai-line);
+}
+
 .msg-content {
   display: flex;
   flex-direction: column;
@@ -605,6 +626,10 @@ select {
   color: var(--gemini-accent);
 }
 
+.msg-row.openai .msg-name {
+  color: var(--openai-accent);
+}
+
 .msg-time {
   font-size: 10.5px;
   color: #9d9483;
@@ -638,6 +663,11 @@ select {
 
 .msg-row.gemini .turn-badge {
   background: var(--gemini-accent);
+  color: #ffffff;
+}
+
+.msg-row.openai .turn-badge {
+  background: var(--openai-accent);
   color: #ffffff;
 }
 
@@ -675,6 +705,13 @@ select {
   background: var(--gemini);
   color: var(--gemini-ink);
   border: 1px solid var(--gemini-line);
+  border-top-left-radius: 5px;
+}
+
+.msg-row.openai .bubble {
+  background: var(--openai);
+  color: var(--openai-ink);
+  border: 1px solid var(--openai-line);
   border-top-left-radius: 5px;
 }
 

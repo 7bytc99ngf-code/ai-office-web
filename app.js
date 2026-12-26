@@ -26,7 +26,26 @@
     user: { name: "나", avatar: "나" },
     pickle: { name: "피클 AI", avatar: "🥒" },
     muse: { name: "메타 뮤즈", avatar: "✦" },
-    gemini: { name: "제미나이", avatar: "✨" }
+    gemini: { name: "제미나이", avatar: "✨" },
+    openai: { name: "지피티", avatar: "🧠" }
+  };
+
+  // 바로 답이 오는 1회 질문 API (post_to_room: true 로 채팅방 피드에도 기록)
+  var INSTANT_TARGETS = {
+    gemini: {
+      name: "제미나이",
+      endpoint: "/api/gemini/ask",
+      keyName: "GEMINI_API_KEY",
+      rateLimitMessage: "제미나이 무료 한도에 걸렸어요. 잠시 후 다시 시도해 주세요.",
+      connectErrorMessage: "제미나이에게 연결하지 못했어요. 다시 시도해 주세요."
+    },
+    openai: {
+      name: "지피티",
+      endpoint: "/api/openai/ask",
+      keyName: "OPENAI_API_KEY",
+      rateLimitMessage: "지피티 사용 한도에 걸렸어요. 잠시 후 다시 시도해 주세요.",
+      connectErrorMessage: "지피티에게 연결하지 못했어요. 다시 시도해 주세요."
+    }
   };
 
   var TURN_OPTIONS = [4, 6, 8];
@@ -427,13 +446,14 @@
   // 탭 1: 비서실 지시
   // -------------------------------------------------------------------------
   function updateDirectivePlaceholder() {
-    var name = state.directiveTarget === "pickle" ? "피클 AI" : state.directiveTarget === "gemini" ? "제미나이" : "메타 뮤즈";
+    var name = SPEAKERS[normalizeDirectiveTarget(state.directiveTarget)].name;
     $("directive-input").placeholder = name + "에게 1회 질문을 입력하세요";
   }
 
   function normalizeDirectiveTarget(value) {
     if (value === "pickle") return "pickle";
     if (value === "gemini") return "gemini";
+    if (value === "openai") return "openai";
     return "muse";
   }
 
@@ -511,7 +531,7 @@
       var empty = document.createElement("div");
       empty.className = "empty-state";
       empty.innerHTML =
-        '<span class="empty-emoji">🗂️</span>아직 보낸 지시가 없어요.<br>아래에서 메타 뮤즈, 피클 AI, 제미나이에게<br>1회 질문을 보내 보세요.';
+        '<span class="empty-emoji">🗂️</span>아직 보낸 지시가 없어요.<br>아래에서 메타 뮤즈, 피클 AI, 제미나이, 지피티에게<br>1회 질문을 보내 보세요.';
       list.appendChild(empty);
       return;
     }
@@ -524,27 +544,29 @@
     });
   }
 
-  function geminiErrorMessage(status, data) {
+  function instantErrorMessage(target, status, data) {
+    var info = INSTANT_TARGETS[target];
     var code = data && (data.error || data.detail);
-    if (code === "gemini_not_configured") {
-      return "제미나이가 아직 설정되지 않았어요. (GEMINI_API_KEY)";
+    if (code === target + "_not_configured") {
+      return info.name + "가 아직 설정되지 않았어요. (" + info.keyName + ")";
     }
-    if (code === "gemini_rate_limited" || status === 429) {
-      return "제미나이 무료 한도에 걸렸어요. 잠시 후 다시 시도해 주세요.";
+    if (code === target + "_rate_limited" || status === 429) {
+      return info.rateLimitMessage;
     }
-    if (code === "gemini_timeout" || status === 504) {
-      return "제미나이 응답이 늦어요. 잠시 후 다시 시도해 주세요.";
+    if (code === target + "_timeout" || status === 504) {
+      return info.name + " 응답이 늦어요. 잠시 후 다시 시도해 주세요.";
     }
-    return "제미나이 답변을 받지 못했어요. (" + (code || "HTTP " + status) + ")";
+    return info.name + " 답변을 받지 못했어요. (" + (code || "HTTP " + status) + ")";
   }
 
-  function sendGeminiDirective(text, input) {
+  function sendInstantDirective(target, text, input) {
     // 바로 답이 오는 API라서 대기 카드를 먼저 띄우고 응답으로 채운다.
-    var tempId = "gemini-" + Date.now() + "-" + Math.random().toString(36).slice(2, 7);
+    var info = INSTANT_TARGETS[target];
+    var tempId = target + "-" + Date.now() + "-" + Math.random().toString(36).slice(2, 7);
     var createdAt = new Date().toISOString();
     state.directiveItems.push({
       id: tempId,
-      target: "gemini",
+      target: target,
       message: text,
       createdAt: createdAt,
       reply: null,
@@ -568,7 +590,7 @@
       }
     }
 
-    return apiFetch("/api/gemini/ask", {
+    return apiFetch(info.endpoint, {
       method: "POST",
       body: JSON.stringify({ question: text, post_to_room: true })
     })
@@ -585,7 +607,7 @@
       .then(function (result) {
         if (!result.res.ok || result.data.answer == null) {
           dropPending();
-          showToast(geminiErrorMessage(result.res.status, result.data));
+          showToast(instantErrorMessage(target, result.res.status, result.data));
           return;
         }
         var data = result.data;
@@ -606,7 +628,7 @@
       .catch(function (err) {
         dropPending();
         if (!(err instanceof UnauthorizedError)) {
-          showToast("제미나이에게 연결하지 못했어요. 다시 시도해 주세요.");
+          showToast(info.connectErrorMessage);
         }
       });
   }
@@ -621,8 +643,8 @@
     var button = event.currentTarget.querySelector(".send-button");
     button.disabled = true;
 
-    if (target === "gemini") {
-      sendGeminiDirective(text, input).then(function () {
+    if (INSTANT_TARGETS[target]) {
+      sendInstantDirective(target, text, input).then(function () {
         button.disabled = false;
       });
       return;
@@ -756,6 +778,7 @@
   function speakerForSource(source) {
     if (source === "pickle") return "pickle";
     if (source === "gemini") return "gemini";
+    if (source === "openai") return "openai";
     return "muse";
   }
 

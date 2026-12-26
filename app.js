@@ -14,6 +14,7 @@
     directiveItems: "ai_office_directive_items",
     chatMode: "ai_office_chat_mode",
     meetingTurns: "ai_office_meeting_turns",
+    meetingParticipants: "ai_office_meeting_participants",
     tidyUntil: "ai_office_chat_tidy_until"
   };
 
@@ -24,31 +25,38 @@
 
   var SPEAKERS = {
     user: { name: "나", avatar: "나" },
-    pickle: { name: "피클 AI", avatar: "🥒" },
-    muse: { name: "메타 뮤즈", avatar: "✦" },
-    gemini: { name: "제미나이", avatar: "✨" },
-    openai: { name: "지피티", avatar: "🧠" }
+    pickle: { name: "규 (피클 AI)", avatar: "🥒" },
+    muse: { name: "산 (메타 뮤즈)", avatar: "✦" },
+    gemini: { name: "혁 (제미나이)", avatar: "✨" },
+    openai: { name: "준 (지피티)", avatar: "🧠" }
   };
 
   // 바로 답이 오는 1회 질문 API (post_to_room: true 로 채팅방 피드에도 기록)
   var INSTANT_TARGETS = {
     gemini: {
-      name: "제미나이",
+      name: "혁 (제미나이)",
       endpoint: "/api/gemini/ask",
       keyName: "GEMINI_API_KEY",
-      rateLimitMessage: "제미나이 무료 한도에 걸렸어요. 잠시 후 다시 시도해 주세요.",
-      connectErrorMessage: "제미나이에게 연결하지 못했어요. 다시 시도해 주세요."
+      rateLimitMessage: "혁(제미나이) 무료 한도에 걸렸어요. 잠시 후 다시 시도해 주세요.",
+      connectErrorMessage: "혁(제미나이)에게 연결하지 못했어요. 다시 시도해 주세요."
     },
     openai: {
-      name: "지피티",
+      name: "준 (지피티)",
       endpoint: "/api/openai/ask",
       keyName: "OPENAI_API_KEY",
-      rateLimitMessage: "지피티 사용 한도에 걸렸어요. 잠시 후 다시 시도해 주세요.",
-      connectErrorMessage: "지피티에게 연결하지 못했어요. 다시 시도해 주세요."
+      rateLimitMessage: "준(지피티) 사용 한도에 걸렸어요. 잠시 후 다시 시도해 주세요.",
+      connectErrorMessage: "준(지피티)에게 연결하지 못했어요. 다시 시도해 주세요."
     }
   };
 
   var TURN_OPTIONS = [4, 6, 8];
+  var TEAM_TURN_OPTIONS = [4, 8]; // 4인 회의: 4 = 한 바퀴, 8 = 두 바퀴
+
+  // 자동 회의 참가자 순서 (서버 SendRequest.participants 와 같은 값)
+  var MEETING_PARTICIPANTS = {
+    "4way": ["agent-room", "pickle", "openai", "gemini"],
+    "2way": ["agent-room", "pickle"]
+  };
 
   // -------------------------------------------------------------------------
   // 상태
@@ -61,6 +69,7 @@
     feedItems: [],
     mode: "single",
     meetingTurns: 4,
+    meetingParticipants: "4way",
     tidyUntil: null,
     ackedIds: new Set(),
     directiveTimer: null,
@@ -139,10 +148,22 @@
     }
   }
 
+  function readMeetingParticipants() {
+    try {
+      return sessionStorage.getItem(STORAGE.meetingParticipants) === "2way" ? "2way" : "4way";
+    } catch (e) {
+      return "4way";
+    }
+  }
+
+  function allowedTurns() {
+    return state.meetingParticipants === "4way" ? TEAM_TURN_OPTIONS : TURN_OPTIONS;
+  }
+
   function readMeetingTurns() {
     try {
       var value = Number(sessionStorage.getItem(STORAGE.meetingTurns));
-      return TURN_OPTIONS.indexOf(value) >= 0 ? value : 4;
+      return allowedTurns().indexOf(value) >= 0 ? value : 4;
     } catch (e) {
       return 4;
     }
@@ -317,6 +338,7 @@
     state.ackedIds = new Set();
     state.mode = "single";
     state.meetingTurns = 4;
+    state.meetingParticipants = "4way";
     showLoginGate("세션이 만료됐어요. 다시 로그인해 주세요.");
   }
 
@@ -334,6 +356,7 @@
     state.ackedIds = new Set();
     state.mode = "single";
     state.meetingTurns = 4;
+    state.meetingParticipants = "4way";
     showLoginGate("");
   }
 
@@ -531,7 +554,7 @@
       var empty = document.createElement("div");
       empty.className = "empty-state";
       empty.innerHTML =
-        '<span class="empty-emoji">🗂️</span>아직 보낸 지시가 없어요.<br>아래에서 메타 뮤즈, 피클 AI, 제미나이, 지피티에게<br>1회 질문을 보내 보세요.';
+        '<span class="empty-emoji">🗂️</span>아직 보낸 지시가 없어요.<br>아래에서 산, 규, 준, 혁에게<br>1회 질문을 보내 보세요.';
       list.appendChild(empty);
       return;
     }
@@ -936,7 +959,7 @@
         var empty = document.createElement("div");
         empty.className = "empty-state";
         empty.innerHTML =
-          '<span class="empty-emoji">💬</span>아직 대화가 없어요.<br>피클 AI에게 질문하거나<br>자동 회의를 시작해 보세요.';
+          '<span class="empty-emoji">💬</span>아직 대화가 없어요.<br>규에게 질문하거나<br>4인 자동 회의를 시작해 보세요.';
         feed.appendChild(empty);
       }
     } else {
@@ -1077,27 +1100,56 @@
     meetingBtn.classList.toggle("active", isMeeting);
     meetingBtn.setAttribute("aria-pressed", String(isMeeting));
 
+    var isTeam = state.meetingParticipants === "4way";
+
+    var participantPills = $("participant-pills");
+    participantPills.classList.toggle("hidden", !isMeeting);
+    var participantButtons = participantPills.querySelectorAll(".participant-pill");
+    for (var p = 0; p < participantButtons.length; p++) {
+      var pbtn = participantButtons[p];
+      var pActive =
+        pbtn.getAttribute("data-participants") === state.meetingParticipants;
+      pbtn.classList.toggle("active", pActive);
+      pbtn.setAttribute("aria-pressed", String(pActive));
+    }
+
     var pills = $("turn-pills");
     pills.classList.toggle("hidden", !isMeeting);
+    var allowed = allowedTurns();
     var pillButtons = pills.querySelectorAll(".turn-pill");
     for (var i = 0; i < pillButtons.length; i++) {
       var pill = pillButtons[i];
-      var active = Number(pill.getAttribute("data-turns")) === state.meetingTurns;
+      var turns = Number(pill.getAttribute("data-turns"));
+      pill.classList.toggle("hidden", allowed.indexOf(turns) === -1);
+      var active = turns === state.meetingTurns;
       pill.classList.toggle("active", active);
       pill.setAttribute("aria-pressed", String(active));
+      if (turns === 4) pill.textContent = isTeam ? "4턴 · 한 바퀴" : "4턴";
+      if (turns === 6) pill.textContent = "6턴";
+      if (turns === 8) pill.textContent = isTeam ? "8턴 · 두 바퀴" : "8턴";
     }
 
     var helper = $("chat-helper");
     var input = $("chat-input");
     if (isMeeting) {
-      helper.textContent =
-        "메타 뮤즈와 피클 AI가 " +
-        state.meetingTurns +
-        "턴 동안 번갈아 이야기해요. 회의 주제를 입력하세요.";
-      input.placeholder = "회의 주제를 입력하세요 (" + state.meetingTurns + "턴 자동 회의)";
+      if (isTeam) {
+        helper.textContent =
+          "산 → 규 → 준 → 혁 순서로 " +
+          state.meetingTurns +
+          "턴 동안 돌아가며 이야기해요. 준·혁은 서버가 자동으로 답해요.";
+        input.placeholder =
+          "회의 주제를 입력하세요 (4인 · " + state.meetingTurns + "턴 자동 회의)";
+      } else {
+        helper.textContent =
+          "산과 규가 " +
+          state.meetingTurns +
+          "턴 동안 번갈아 이야기해요. 회의 주제를 입력하세요.";
+        input.placeholder =
+          "회의 주제를 입력하세요 (2인 · " + state.meetingTurns + "턴 자동 회의)";
+      }
     } else {
-      helper.textContent = "피클 AI에게 바로 질문해요.";
-      input.placeholder = "피클 AI에게 질문을 입력하세요";
+      helper.textContent = "규 (피클 AI)에게 바로 질문해요.";
+      input.placeholder = "규 (피클 AI)에게 질문을 입력하세요";
     }
 
     // 입력 영역 높이가 바뀌어도 채팅방이 맨 아래를 보고 있으면 유지한다.
@@ -1121,9 +1173,27 @@
     updateChatModeUi();
   }
 
+  function setMeetingParticipants(preset) {
+    state.meetingParticipants = preset === "2way" ? "2way" : "4way";
+    try {
+      sessionStorage.setItem(STORAGE.meetingParticipants, state.meetingParticipants);
+    } catch (e) {
+      /* 무시 */
+    }
+    if (allowedTurns().indexOf(state.meetingTurns) === -1) {
+      state.meetingTurns = 4;
+      try {
+        sessionStorage.setItem(STORAGE.meetingTurns, "4");
+      } catch (e) {
+        /* 무시 */
+      }
+    }
+    updateChatModeUi();
+  }
+
   function setMeetingTurns(turns) {
     var value = Number(turns);
-    if (TURN_OPTIONS.indexOf(value) === -1) value = 4;
+    if (allowedTurns().indexOf(value) === -1) value = 4;
     state.meetingTurns = value;
     try {
       sessionStorage.setItem(STORAGE.meetingTurns, String(value));
@@ -1141,7 +1211,13 @@
 
     var isMeeting = state.mode === "meeting";
     var payload = isMeeting
-      ? { message: text, source: "agent-room", meeting_turns: state.meetingTurns }
+      ? {
+          message: text,
+          source: "agent-room",
+          meeting_turns: state.meetingTurns,
+          participants:
+            MEETING_PARTICIPANTS[state.meetingParticipants] || MEETING_PARTICIPANTS["4way"]
+        }
       : { message: text, source: "pickle", meeting_turns: 1 };
 
     var button = event.currentTarget.querySelector(".send-button");
@@ -1200,6 +1276,13 @@
       });
     }
 
+    var participantButtons = document.querySelectorAll(".participant-pill");
+    for (var k = 0; k < participantButtons.length; k++) {
+      participantButtons[k].addEventListener("click", function (event) {
+        setMeetingParticipants(event.currentTarget.getAttribute("data-participants"));
+      });
+    }
+
     $("tidy-button").addEventListener("click", tidyFeed);
     $("restore-button").addEventListener("click", restoreTidy);
 
@@ -1226,6 +1309,7 @@
     state.session = readSession();
     state.directiveItems = readDirectiveItems();
     state.mode = readChatMode();
+    state.meetingParticipants = readMeetingParticipants();
     state.meetingTurns = readMeetingTurns();
     state.tidyUntil = readTidyUntil();
 

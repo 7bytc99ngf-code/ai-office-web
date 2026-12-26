@@ -17,6 +17,10 @@
   --muse-accent: #553c9a;
   --muse-ink: #2c1d5c;
   --muse-line: #d8ccf5;
+  --gemini: #e8f0fe;
+  --gemini-accent: #1a73e8;
+  --gemini-ink: #174ea6;
+  --gemini-line: #c6dafc;
   --radius-lg: 18px;
   --radius-md: 14px;
   --shadow-soft: 0 1px 2px rgba(40, 30, 0, 0.05), 0 6px 18px rgba(40, 30, 0, 0.04);
@@ -367,6 +371,11 @@ select {
   color: var(--pickle-accent);
 }
 
+.person-chip.gemini {
+  background: var(--gemini);
+  color: var(--gemini-accent);
+}
+
 .directive-meta {
   font-size: 11px;
   color: var(--muted);
@@ -402,6 +411,12 @@ select {
   background: var(--pickle);
   color: var(--pickle-ink);
   border: 1px solid var(--pickle-line);
+}
+
+.directive-reply.gemini {
+  background: var(--gemini);
+  color: var(--gemini-ink);
+  border: 1px solid var(--gemini-line);
 }
 
 .directive-reply-label {
@@ -541,6 +556,12 @@ select {
   box-shadow: inset 0 0 0 1px var(--muse-line);
 }
 
+.msg-row.gemini .msg-avatar {
+  background: var(--gemini);
+  color: var(--gemini-accent);
+  box-shadow: inset 0 0 0 1px var(--gemini-line);
+}
+
 .msg-content {
   display: flex;
   flex-direction: column;
@@ -580,6 +601,10 @@ select {
   color: var(--muse-accent);
 }
 
+.msg-row.gemini .msg-name {
+  color: var(--gemini-accent);
+}
+
 .msg-time {
   font-size: 10.5px;
   color: #9d9483;
@@ -611,6 +636,11 @@ select {
   color: #ffffff;
 }
 
+.msg-row.gemini .turn-badge {
+  background: var(--gemini-accent);
+  color: #ffffff;
+}
+
 .bubble {
   padding: 10px 13px;
   border-radius: 17px;
@@ -638,6 +668,13 @@ select {
   background: var(--muse);
   color: var(--muse-ink);
   border: 1px solid var(--muse-line);
+  border-top-left-radius: 5px;
+}
+
+.msg-row.gemini .bubble {
+  background: var(--gemini);
+  color: var(--gemini-ink);
+  border: 1px solid var(--gemini-line);
   border-top-left-radius: 5px;
 }
 

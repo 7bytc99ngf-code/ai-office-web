@@ -25,7 +25,8 @@
   var SPEAKERS = {
     user: { name: "나", avatar: "나" },
     pickle: { name: "피클 AI", avatar: "🥒" },
-    muse: { name: "메타 뮤즈", avatar: "✦" }
+    muse: { name: "메타 뮤즈", avatar: "✦" },
+    gemini: { name: "제미나이", avatar: "✨" }
   };
 
   var TURN_OPTIONS = [4, 6, 8];
@@ -426,8 +427,14 @@
   // 탭 1: 비서실 지시
   // -------------------------------------------------------------------------
   function updateDirectivePlaceholder() {
-    var name = state.directiveTarget === "pickle" ? "피클 AI" : "메타 뮤즈";
+    var name = state.directiveTarget === "pickle" ? "피클 AI" : state.directiveTarget === "gemini" ? "제미나이" : "메타 뮤즈";
     $("directive-input").placeholder = name + "에게 1회 질문을 입력하세요";
+  }
+
+  function normalizeDirectiveTarget(value) {
+    if (value === "pickle") return "pickle";
+    if (value === "gemini") return "gemini";
+    return "muse";
   }
 
   function scrollDirectiveToBottom() {
@@ -436,7 +443,7 @@
   }
 
   function buildDirectiveCard(entry) {
-    var target = entry.target === "pickle" ? "pickle" : "muse";
+    var target = normalizeDirectiveTarget(entry.target);
     var speaker = SPEAKERS[target];
 
     var card = document.createElement("article");
@@ -504,7 +511,7 @@
       var empty = document.createElement("div");
       empty.className = "empty-state";
       empty.innerHTML =
-        '<span class="empty-emoji">🗂️</span>아직 보낸 지시가 없어요.<br>아래에서 메타 뮤즈나 피클 AI에게<br>1회 질문을 보내 보세요.';
+        '<span class="empty-emoji">🗂️</span>아직 보낸 지시가 없어요.<br>아래에서 메타 뮤즈, 피클 AI, 제미나이에게<br>1회 질문을 보내 보세요.';
       list.appendChild(empty);
       return;
     }
@@ -517,16 +524,111 @@
     });
   }
 
+  function geminiErrorMessage(status, data) {
+    var code = data && (data.error || data.detail);
+    if (code === "gemini_not_configured") {
+      return "제미나이가 아직 설정되지 않았어요. (GEMINI_API_KEY)";
+    }
+    if (code === "gemini_rate_limited" || status === 429) {
+      return "제미나이 무료 한도에 걸렸어요. 잠시 후 다시 시도해 주세요.";
+    }
+    if (code === "gemini_timeout" || status === 504) {
+      return "제미나이 응답이 늦어요. 잠시 후 다시 시도해 주세요.";
+    }
+    return "제미나이 답변을 받지 못했어요. (" + (code || "HTTP " + status) + ")";
+  }
+
+  function sendGeminiDirective(text, input) {
+    // 바로 답이 오는 API라서 대기 카드를 먼저 띄우고 응답으로 채운다.
+    var tempId = "gemini-" + Date.now() + "-" + Math.random().toString(36).slice(2, 7);
+    var createdAt = new Date().toISOString();
+    state.directiveItems.push({
+      id: tempId,
+      target: "gemini",
+      message: text,
+      createdAt: createdAt,
+      reply: null,
+      repliedAt: null
+    });
+    saveDirectiveItems();
+    input.value = "";
+    autoResize(input);
+    renderDirectiveList();
+    scrollDirectiveToBottom();
+
+    function dropPending() {
+      state.directiveItems = state.directiveItems.filter(function (e) {
+        return e.id !== tempId;
+      });
+      saveDirectiveItems();
+      renderDirectiveList();
+      if (!input.value) {
+        input.value = text;
+        autoResize(input);
+      }
+    }
+
+    return apiFetch("/api/gemini/ask", {
+      method: "POST",
+      body: JSON.stringify({ question: text, post_to_room: true })
+    })
+      .then(function (res) {
+        return res
+          .json()
+          .catch(function () {
+            return {};
+          })
+          .then(function (data) {
+            return { res: res, data: data };
+          });
+      })
+      .then(function (result) {
+        if (!result.res.ok || result.data.answer == null) {
+          dropPending();
+          showToast(geminiErrorMessage(result.res.status, result.data));
+          return;
+        }
+        var data = result.data;
+        var entry = state.directiveItems.find(function (e) {
+          return e.id === tempId;
+        });
+        if (entry) {
+          entry.id = data.room_item_id || entry.id;
+          entry.reply = data.answer;
+          entry.repliedAt = new Date().toISOString();
+          entry.model = data.model || "";
+        }
+        saveDirectiveItems();
+        renderDirectiveList();
+        scrollDirectiveToBottom();
+        refreshFeed().catch(function () {});
+      })
+      .catch(function (err) {
+        dropPending();
+        if (!(err instanceof UnauthorizedError)) {
+          showToast("제미나이에게 연결하지 못했어요. 다시 시도해 주세요.");
+        }
+      });
+  }
+
   function sendDirective(event) {
     event.preventDefault();
     var input = $("directive-input");
     var text = input.value.trim();
     if (!text) return;
 
-    var target = $("directive-target").value === "pickle" ? "pickle" : "muse";
-    var source = target === "muse" ? "agent-room" : "pickle";
+    var target = normalizeDirectiveTarget($("directive-target").value);
     var button = event.currentTarget.querySelector(".send-button");
     button.disabled = true;
+
+    if (target === "gemini") {
+      sendGeminiDirective(text, input).then(function () {
+        button.disabled = false;
+      });
+      return;
+    }
+
+    var source = target === "muse" ? "agent-room" : "pickle";
 
     apiFetch("/api/muse-chat/send", {
       method: "POST",
@@ -602,7 +704,7 @@
             // 비서실 지시로 보낸 1회 질문의 답변 (다른 기기에서 보낸 것 포함)
             state.directiveItems.push({
               id: item.id,
-              target: item.source === "pickle" ? "pickle" : "muse",
+              target: normalizeDirectiveTarget(item.source),
               message: item.message,
               createdAt: item.created_at,
               reply: item.reply,
@@ -652,7 +754,9 @@
   // 탭 2: 에이전트 채팅방
   // -------------------------------------------------------------------------
   function speakerForSource(source) {
-    return source === "pickle" ? "pickle" : "muse";
+    if (source === "pickle") return "pickle";
+    if (source === "gemini") return "gemini";
+    return "muse";
   }
 
   function parseMeetingMessage(item) {
@@ -866,7 +970,7 @@
   function ackFeedItems() {
     var doneIds = state.feedItems
       .filter(function (it) {
-        return it.status === "done" && !state.ackedIds.has(it.id);
+        return it.status === "done" && !it.acked && !state.ackedIds.has(it.id);
       })
       .map(function (it) {
         return it.id;
@@ -1054,7 +1158,7 @@
     $("logout-button").addEventListener("click", logout);
     $("directive-form").addEventListener("submit", sendDirective);
     $("directive-target").addEventListener("change", function (event) {
-      state.directiveTarget = event.target.value === "pickle" ? "pickle" : "muse";
+      state.directiveTarget = normalizeDirectiveTarget(event.target.value);
       updateDirectivePlaceholder();
     });
 
